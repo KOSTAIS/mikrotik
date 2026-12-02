@@ -206,3 +206,43 @@ async def test_options_flow(hass: HomeAssistant, entry, mock_connect) -> None:
     assert hass.states.get("switch.home_router_interface_cap_wifi1").state == STATE_ON
     # LAN removed -> its sensors are gone after the reload
     assert hass.states.get("sensor.home_router_lan_received").state == "unavailable"
+
+
+async def test_ups_entities(hass: HomeAssistant, entry, fake_api: FakeApi, mock_connect) -> None:
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    prefix = "back_ups_es_700g"
+    assert hass.states.get(f"sensor.{prefix}_battery_charge").state == "100"
+    assert hass.states.get(f"sensor.{prefix}_battery_voltage").state == "13.6"
+    assert hass.states.get(f"sensor.{prefix}_input_voltage").state == "231"
+    assert hass.states.get(f"sensor.{prefix}_load").state == "18"
+    assert float(hass.states.get(f"sensor.{prefix}_runtime_left").state) == 28.5  # minutes
+    assert hass.states.get(f"sensor.{prefix}_last_transfer_cause").state == "unknown"
+    assert hass.states.get(f"binary_sensor.{prefix}_mains_power").state == STATE_ON
+    assert hass.states.get(f"binary_sensor.{prefix}_on_battery").state == STATE_OFF
+    assert hass.states.get(f"binary_sensor.{prefix}_replace_battery").state == STATE_OFF
+    # fields this UPS doesn't report get no entity
+    assert hass.states.get(f"sensor.{prefix}_output_voltage") is None
+    assert hass.states.get(f"sensor.{prefix}_temperature") is None
+
+    # power cut
+    fake_api.monitors[(("system", "ups"), "*1")].update(
+        {"on-line": False, "on-battery": True, "line-voltage": 0, "battery-charge": 87,
+         "transfer-cause": "line voltage notch or spike"}
+    )
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(f"binary_sensor.{prefix}_mains_power").state == STATE_OFF
+    assert hass.states.get(f"binary_sensor.{prefix}_on_battery").state == STATE_ON
+    assert hass.states.get(f"sensor.{prefix}_battery_charge").state == "87"
+    assert (
+        hass.states.get(f"sensor.{prefix}_last_transfer_cause").state
+        == "line voltage notch or spike"
+    )
+
+    # UPS unplugged: entities go unavailable instead of showing stale values
+    fake_api.monitors.clear()
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(f"sensor.{prefix}_battery_charge").state == "unavailable"

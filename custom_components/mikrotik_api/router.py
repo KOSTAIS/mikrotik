@@ -134,6 +134,18 @@ class WifiNetwork:
 
 
 @dataclass(slots=True)
+class Ups:
+    """A UPS connected to the router (/system ups, needs the ups package)."""
+
+    id: str
+    name: str
+    model: str | None
+    serial: str | None
+    # latest "/system ups monitor once" reply; keys depend on the UPS model
+    monitor: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
 class RouterInfo:
     """Static facts about the router, read once."""
 
@@ -152,6 +164,7 @@ class RouterData:
     wifi_flavor: WifiFlavor
     networks: dict[str, WifiNetwork]
     monotonic: float
+    ups: dict[str, Ups] = field(default_factory=dict)
     # bits per second, filled in by compute_rates()
     rates: dict[str, tuple[float, float]] = field(default_factory=dict)
 
@@ -162,6 +175,19 @@ class RouterData:
 
 _UPTIME_RE = re.compile(r"(\d+)([wdhms])")
 _UPTIME_UNITS = {"w": 604800, "d": 86400, "h": 3600, "m": 60, "s": 1}
+
+
+def parse_number(value: Any) -> int | float | None:
+    """Read a RouterOS number that may carry a unit ("13.6V", "45%", 230)."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int | float):
+        return value
+    match = re.search(r"-?\d+(?:\.\d+)?", str(value))
+    if not match:
+        return None
+    number = float(match.group())
+    return int(number) if number.is_integer() else number
 
 
 def parse_uptime(value: str | None) -> int | None:
@@ -357,6 +383,7 @@ class RouterClient:
                 wifi_flavor=self._flavor,
                 networks=networks,
                 monotonic=time.monotonic(),
+                ups=_read_ups(api),
             )
 
         return self._run(read)
@@ -469,6 +496,32 @@ def _read_networks(
             )
         )
     return group_networks(interfaces, configurations, clients)
+
+
+def _read_ups(api: librouteros.Api) -> dict[str, Ups]:
+    """Enabled UPSes with a fresh monitor reading; empty without the ups package."""
+    path = api.path("system", "ups")
+    try:
+        rows = tuple(path)
+    except TrapError:
+        return {}
+    result: dict[str, Ups] = {}
+    for row in rows:
+        if row.get("disabled") or row.get("name") in (None, ""):
+            continue
+        try:
+            monitor = _first(path("monitor", numbers=row[".id"], once=""))
+        except TrapError:  # UPS unplugged or not answering
+            monitor = {}
+        name = str(row["name"])
+        result[name] = Ups(
+            id=row[".id"],
+            name=name,
+            model=_str_or_none(row.get("model")),
+            serial=_str_or_none(row.get("serial")),
+            monitor=monitor,
+        )
+    return result
 
 
 def _read_leases(api: librouteros.Api) -> dict[str, dict[str, Any]]:

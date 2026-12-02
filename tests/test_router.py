@@ -14,6 +14,7 @@ from custom_components.mikrotik_api.router import (
     WifiFlavor,
     compute_rates,
     group_networks,
+    parse_number,
     parse_uptime,
 )
 
@@ -212,3 +213,30 @@ def test_clients_without_dhcp_server(fake_api: FakeApi, mock_connect) -> None:
     clients = client().fetch().wifi_clients
     assert len(clients) == 3
     assert all(c.host_name is None and c.ssid == "Home" for c in clients)
+
+
+@pytest.mark.parametrize(
+    ("value", "number"),
+    [(231, 231.0), ("13.6V", 13.6), ("45%", 45.0), ("-5C", -5.0), (True, None), (None, None), ("n/a", None)],
+)
+def test_parse_number(value, number) -> None:
+    assert parse_number(value) == number
+
+
+def test_ups_read(fake_api: FakeApi, mock_connect) -> None:
+    ups = client().fetch().ups
+    assert list(ups) == ["ups1"]
+    assert ups["ups1"].model == "Back-UPS ES 700G"
+    assert ups["ups1"].monitor["battery-charge"] == 100
+
+
+def test_ups_not_answering(fake_api: FakeApi, mock_connect) -> None:
+    fake_api.monitors.clear()
+    assert client().fetch().ups["ups1"].monitor == {}
+
+
+def test_ups_package_missing_or_disabled(fake_api: FakeApi, mock_connect) -> None:
+    fake_api.menus[("system", "ups")][0]["disabled"] = True
+    assert client().fetch().ups == {}
+    del fake_api.menus[("system", "ups")]
+    assert client().fetch().ups == {}

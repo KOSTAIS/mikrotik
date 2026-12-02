@@ -46,6 +46,9 @@ def sample_router() -> dict[tuple[str, ...], list[dict[str, Any]]]:
             {".id": "*R2", "interface": "cap-wifi1", "mac-address": "AA:BB:CC:00:00:02", "signal": -70, "uptime": "5m"},
             {".id": "*R3", "interface": "cap-wifi2", "mac-address": "AA:BB:CC:00:00:03", "signal": -60, "uptime": "2d"},
         ],
+        ("system", "ups"): [
+            {".id": "*1", "name": "ups1", "model": "Back-UPS ES 700G", "serial": "5B1234", "disabled": False},
+        ],
         ("ip", "dhcp-server", "lease"): [
             {".id": "*L1", "mac-address": "AA:BB:CC:00:00:01", "address": "192.168.88.21", "host-name": "my-phone", "status": "bound"},
             {".id": "*L2", "mac-address": "AA:BB:CC:00:00:02", "address": "192.168.88.22", "host-name": "esp-123", "comment": "Kitchen plug", "status": "bound"},
@@ -67,6 +70,16 @@ class FakePath:
     def __iter__(self):
         return iter(copy.deepcopy(self._rows()))
 
+    def __call__(self, cmd: str, **kwargs: Any):
+        # read-only commands; not recorded in api.calls (that holds writes)
+        if cmd != "monitor":
+            raise TrapError(message=f"fake: {cmd} not supported")
+        self._rows()  # menu must exist
+        reply = self.api.monitors.get((self.path, str(kwargs.get("numbers"))))
+        if reply is None:
+            raise TrapError(message="failure: no response")
+        return iter([copy.deepcopy(reply)])
+
     def update(self, **kwargs: Any) -> None:
         self.api.calls.append((self.path, "set", kwargs))
         ids = str(kwargs[".id"]).split(",")
@@ -83,6 +96,21 @@ class FakeApi:
     def __init__(self, menus: dict[tuple[str, ...], list[dict[str, Any]]]) -> None:
         self.menus = menus
         self.calls: list[tuple] = []
+        # replies to "<menu> monitor numbers=<id>"
+        self.monitors: dict[tuple[tuple[str, ...], str], dict[str, Any]] = {
+            (("system", "ups"), "*1"): {
+                "on-line": True,
+                "on-battery": False,
+                "low-battery": False,
+                "replace-battery": False,
+                "runtime-left": "28m30s",
+                "battery-charge": 100,
+                "battery-voltage": "13.6V",
+                "line-voltage": 231,
+                "load": 18,
+                "transfer-cause": "",
+            }
+        }
         self.closed = False
 
     def path(self, *path: str) -> FakePath:

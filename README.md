@@ -105,6 +105,7 @@ Entity IDs start with your router's identity, for example `home_router`.
 | `switch.*_wan` | WAN interface on/off |
 | `switch.*_wi_fi_<ssid>` | Turns that SSID on/off on every CAP. Attributes list the interfaces, clients, and whether the SSID is actually broadcasting. |
 | `switch.*_interface_<name>` | Extra interfaces you selected |
+| UPS device | Battery, runtime, load, voltages and power state of a USB UPS (see [UPS](#ups)) |
 
 New SSIDs show up automatically. You don't need to restart anything.
 
@@ -154,6 +155,57 @@ script:
       - action: switch.turn_off
         target: { entity_id: switch.home_router_wi_fi_guest }
 ```
+
+### UPS
+
+If a UPS is plugged into the router's USB port, it shows up in Home Assistant
+as its own device, linked to the router. You only get entities for the
+readings your UPS model reports. Most report:
+
+| Entity | RouterOS field |
+| --- | --- |
+| Battery charge (%) | `battery-charge` |
+| Runtime left | `runtime-left` |
+| Load (%) | `load` |
+| Battery / input / output voltage | `battery-voltage`, `line-voltage`, `output-voltage` |
+| Mains power, On battery | `on-line`, `on-battery` |
+| Battery low, Replace battery, Overload | `low-battery`, `replace-battery`, `overload` |
+| Last transfer cause | `transfer-cause`: why it last switched to battery |
+
+To set it up on the router:
+
+1. Install the `ups` package: download the *extra packages* for your
+   RouterOS version and architecture from mikrotik.com, upload
+   `ups-<version>.npk`, and reboot.
+2. Add the UPS:
+   ```
+   /system resource usb print       # the UPS should be listed
+   /port print                      # its port name, usually usbhid1
+   /system ups add name=ups1 port=usbhid1
+   /system ups monitor ups1 once    # check it answers
+   ```
+3. Reload the integration in Home Assistant (or wait; new UPSes are picked
+   up on the next update).
+
+Example automation, notifying you when mains power is lost:
+
+```yaml
+automation:
+  - alias: UPS on battery
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.back_ups_es_700g_on_battery
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          message: >
+            Power cut. UPS at {{ states('sensor.back_ups_es_700g_battery_charge') }}%,
+            {{ states('sensor.back_ups_es_700g_runtime_left') }} min left.
+```
+
+Entity IDs start with the UPS model name; check yours under Settings →
+Devices.
 
 ## Cautions
 

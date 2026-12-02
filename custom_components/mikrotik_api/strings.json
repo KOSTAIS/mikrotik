@@ -67,27 +67,109 @@
   },
   "entity": {
     "binary_sensor": {
-      "wan_connected": { "name": "WAN connected" }
+      "wan_connected": {
+        "name": "WAN connected"
+      },
+      "ups_on_line": {
+        "name": "Mains power"
+      },
+      "ups_on_battery": {
+        "name": "On battery"
+      },
+      "ups_low_battery": {
+        "name": "Battery low"
+      },
+      "ups_replace_battery": {
+        "name": "Replace battery"
+      },
+      "ups_overload": {
+        "name": "Overload"
+      }
     },
     "sensor": {
-      "cpu_load": { "name": "CPU load" },
-      "memory_used": { "name": "Memory used" },
-      "wifi_clients": { "name": "Wi-Fi clients" },
-      "last_boot": { "name": "Last boot" },
-      "wan_rx_rate": { "name": "WAN download" },
-      "wan_tx_rate": { "name": "WAN upload" },
-      "wan_rx_bytes": { "name": "WAN downloaded" },
-      "wan_tx_bytes": { "name": "WAN uploaded" },
-      "lan_rx_rate": { "name": "LAN receive rate" },
-      "lan_tx_rate": { "name": "LAN transmit rate" },
-      "lan_rx_bytes": { "name": "LAN received" },
-      "lan_tx_bytes": { "name": "LAN sent" },
-      "network_clients": { "name": "{ssid} clients" }
+      "cpu_load": {
+        "name": "CPU load"
+      },
+      "memory_used": {
+        "name": "Memory used"
+      },
+      "wifi_clients": {
+        "name": "Wi-Fi clients"
+      },
+      "last_boot": {
+        "name": "Last boot"
+      },
+      "wan_rx_rate": {
+        "name": "WAN download"
+      },
+      "wan_tx_rate": {
+        "name": "WAN upload"
+      },
+      "wan_rx_bytes": {
+        "name": "WAN downloaded"
+      },
+      "wan_tx_bytes": {
+        "name": "WAN uploaded"
+      },
+      "lan_rx_rate": {
+        "name": "LAN receive rate"
+      },
+      "lan_tx_rate": {
+        "name": "LAN transmit rate"
+      },
+      "lan_rx_bytes": {
+        "name": "LAN received"
+      },
+      "lan_tx_bytes": {
+        "name": "LAN sent"
+      },
+      "network_clients": {
+        "name": "{ssid} clients"
+      },
+      "ups_battery_charge": {
+        "name": "Battery charge"
+      },
+      "ups_runtime_left": {
+        "name": "Runtime left"
+      },
+      "ups_load": {
+        "name": "Load"
+      },
+      "ups_battery_voltage": {
+        "name": "Battery voltage"
+      },
+      "ups_line_voltage": {
+        "name": "Input voltage"
+      },
+      "ups_output_voltage": {
+        "name": "Output voltage"
+      },
+      "ups_frequency": {
+        "name": "Frequency"
+      },
+      "ups_line_frequency": {
+        "name": "Input frequency"
+      },
+      "ups_output_frequency": {
+        "name": "Output frequency"
+      },
+      "ups_temperature": {
+        "name": "Temperature"
+      },
+      "ups_transfer_cause": {
+        "name": "Last transfer cause"
+      }
     },
     "switch": {
-      "wan": { "name": "WAN" },
-      "interface": { "name": "Interface {name}" },
-      "wifi_network": { "name": "Wi-Fi {ssid}" }
+      "wan": {
+        "name": "WAN"
+      },
+      "interface": {
+        "name": "Interface {name}"
+      },
+      "wifi_network": {
+        "name": "Wi-Fi {ssid}"
+      }
     }
   }
 }
